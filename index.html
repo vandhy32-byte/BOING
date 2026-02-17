@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Neon Dash - Fixed Edition</title>
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:#040404;
+  font-family:Arial, sans-serif;
+}
+canvas{ display:block; }
+
+#ui{
+  position:absolute;
+  top:15px;
+  left:15px;
+  color:white;
+  font-size:20px;
+}
+
+#msg{
+  position:absolute;
+  width:100%;
+  top:45%;
+  text-align:center;
+  color:white;
+  font-size:34px;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">Score: 0</div>
+<div id="msg">Press SPACE to Start</div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let w,h;
+function resize(){
+  w=canvas.width=window.innerWidth;
+  h=canvas.height=window.innerHeight;
+}
+window.addEventListener("resize",resize);
+resize();
+
+let running=false;
+let won=false;
+let score=0;
+
+const WIN_SCORE = 25;
+
+let speed;
+let spawnTimer;
+
+const player={
+  x:140,
+  y:0,
+  r:18,
+  vy:0,
+  gravity:0.45,
+  jump:-9.5
+};
+
+let obstacles=[];
+
+function reset(){
+  player.y=h/2;
+  player.vy=0;
+  obstacles=[];
+  score=0;
+  speed=5;
+  spawnTimer=0;
+  running=true;
+  won=false;
+  document.getElementById("msg").textContent="";
+}
+
+function gameOver(){
+  running=false;
+  document.getElementById("msg").textContent=
+    "Game Over • SPACE to Retry";
+}
+
+function winGame(){
+  running=false;
+  won=true;
+  document.getElementById("msg").textContent=
+    "YOU WIN 🎉 • SPACE to Play Again";
+}
+
+window.addEventListener("keydown",e=>{
+  if(e.code==="Space"){
+    if(!running){
+      reset();
+    }else{
+      player.vy=player.jump;
+    }
+  }
+});
+
+function spawnObstacle(){
+  const gap=220;
+  const margin=80;
+
+  const top=Math.random()*(h-gap-margin*2)+margin;
+
+  obstacles.push({
+    x:w+80,
+    width:70,
+    top:top,
+    bottom:top+gap,
+    passed:false
+  });
+}
+
+function update(){
+  if(!running) return;
+
+  player.vy+=player.gravity;
+  player.y+=player.vy;
+
+  if(player.y+player.r>h || player.y-player.r<0){
+    gameOver();
+  }
+
+  spawnTimer--;
+  if(spawnTimer<=0){
+    spawnObstacle();
+    spawnTimer=110; // consistent spacing
+  }
+
+  for(let o of obstacles){
+    o.x-=speed;
+
+    if(!o.passed && o.x+o.width<player.x){
+      o.passed=true;
+      score++;
+
+      // gentle difficulty increase
+      speed+=0.08;
+
+      if(score>=WIN_SCORE){
+        winGame();
+      }
+    }
+
+    // collision
+    if(player.x+player.r>o.x &&
+       player.x-player.r<o.x+o.width){
+
+      if(player.y-player.r<o.top ||
+         player.y+player.r>o.bottom){
+        gameOver();
+      }
+    }
+  }
+
+  obstacles=obstacles.filter(o=>o.x+o.width>0);
+}
+
+function drawBackground(){
+  ctx.fillStyle="rgba(0,0,0,0.25)";
+  ctx.fillRect(0,0,w,h);
+
+  for(let i=0;i<25;i++){
+    ctx.fillStyle=`rgba(0,255,255,${Math.random()*0.3})`;
+    ctx.fillRect(Math.random()*w,Math.random()*h,2,2);
+  }
+}
+
+function drawPlayer(){
+  const g=ctx.createRadialGradient(
+    player.x,player.y,3,
+    player.x,player.y,25
+  );
+  g.addColorStop(0,"#fff");
+  g.addColorStop(1, won ? "#00ff88" : "#00e5ff");
+
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,player.r,0,Math.PI*2);
+  ctx.fill();
+}
+
+function drawObstacles(){
+  for(let o of obstacles){
+    ctx.fillStyle=won ? "#00ff88" : "#ff2a6d";
+
+    ctx.fillRect(o.x,0,o.width,o.top);
+    ctx.fillRect(o.x,o.bottom,o.width,h-o.bottom);
+  }
+}
+
+function draw(){
+  drawBackground();
+  drawObstacles();
+  drawPlayer();
+
+  document.getElementById("ui").textContent=
+    "Score: "+score+" / "+WIN_SCORE;
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  update();
+  draw();
+}
+loop();
+</script>
+
+</body>
+</html>
